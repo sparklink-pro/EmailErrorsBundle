@@ -89,7 +89,7 @@
 														{{ line.class ?? "" }}{{ line.type ?? "" }}{{ line.function }}
 														(
 														{% for arg in line.args|default([]) %}
-															{{ arg|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_LINE_TERMINATORS')) }}
+															{{ arg|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_LINE_TERMINATORS')) }}
 														{% endfor %}
 														)
 													</p>
@@ -132,7 +132,7 @@
 										<tr>
 											<td valign="top" class="pc-font-alt" align="left" style="mso-line-height: exactly;line-height: 140%;letter-spacing: -0.2px;font-family: Fira Mono, Arial, Helvetica, sans-serif;font-size: 12px;font-weight: normal;color: #3e3e3e;text-align: left;text-align-last: left;font-variant-ligatures: normal;">
 												<div>
-													<span style="word-break:break-all">{{ value|json_encode(constant('JSON_PRETTY_PRINT')) }}</span>
+													<span style="word-break:break-all">{{ value|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE')) }}</span>
 												</div>
 											</td>
 										</tr>
@@ -179,7 +179,7 @@
 				{% elseif type == constant(panelClass ~ '::TYPE_JSON') %}
 					<div style="mso-line-height: exactly;line-height: 140%;letter-spacing: -0.2px;font-family: Fira Mono, Arial, Helvetica, sans-serif;font-size: 12px;font-weight: normal;color: #3e3e3e;text-align: left;text-align-last: left;font-variant-ligatures: normal;">
 						<span style="word-break:break-all;white-space:pre-wrap;">
-{{ dataPanel.data|json_encode(constant('JSON_PRETTY_PRINT')) }}
+{{ dataPanel.data|json_encode(constant('JSON_PRETTY_PRINT') b-or constant('JSON_UNESCAPED_SLASHES') b-or constant('JSON_UNESCAPED_UNICODE')) }}
 						</span>
 					</div>
 				{% elseif type == constant(panelClass ~ '::TYPE_STRING') %}

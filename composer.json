@@ -3,7 +3,7 @@
     "description": "Symfony bundle to send errors by email",
     "type": "symfony-bundle",
     "license": "MIT",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "homepage": "https://github.com/sparklink-pro/EmailErrorsBundle",
     "autoload": {
         "psr-4": {

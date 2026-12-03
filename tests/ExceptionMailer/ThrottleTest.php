@@ -24,11 +24,16 @@ final class ThrottleTest extends TestCase
     }
 
     /** A generic error carrying a single constraint violation, thrown from the same place each time */
-    private function invalidPayload(string $violationMessage): \Exception
+    private function invalidPayload(string $violationMessage, ?string $template = null): \Exception
     {
-        $violation = new class($violationMessage) {
-            public function __construct(private string $message)
+        $violation = new class($violationMessage, $template) {
+            public function __construct(private string $message, private ?string $template)
             {
+            }
+
+            public function getMessageTemplate(): string
+            {
+                return $this->template ?? $this->message;
             }
 
             public function getMessage(): string
@@ -91,6 +96,17 @@ final class ThrottleTest extends TestCase
         $exceptionMailer->sendException($this->invalidPayload('This email is already used.'));
         $exceptionMailer->sendException($this->invalidPayload('This email is already used.'));
         $exceptionMailer->sendException($this->error('Boom', $this->invalidPayload('Inquiry-quota has been reached today.')));
+    }
+
+    public function testSameViolationInSeveralLanguagesIsSentOnce(): void
+    {
+        $mailer = $this->createMock(MailerInterface::class);
+        $mailer->expects($this->exactly(2))->method('send');
+
+        $exceptionMailer = $this->mailer($mailer, 3600);
+        $exceptionMailer->sendException($this->invalidPayload('An account already exists with this email', 'user.email_taken'));
+        $exceptionMailer->sendException($this->invalidPayload('이 이메일 주소로 등록된 계정이 이미 있습니다', 'user.email_taken'));
+        $exceptionMailer->sendException($this->invalidPayload('Inquiry-quota has been reached today.', 'offer.inquiry_quota'));
     }
 
     public function testEverythingIsSentWithoutThrottle(): void

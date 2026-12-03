@@ -93,7 +93,7 @@ The **Probable cause** panel only ever appears with `graphql: true`: `Cannot que
 Panels about the error itself rather than the request are grouped in a **Details** block, at the top of the email, before the stack traces. It is there even when the error has no request (command, Messenger worker, record logged by a command):
 
 - **Probable cause** (see above);
-- **Validation errors**: the constraint violations of the exception or of one of its previous exceptions (any exception with a `getViolations()` method, such as Symfony's `ValidationFailedException`), with their property path and code. A generic "Invalid payload" error then shows which constraint failed;
+- **Validation errors**: the constraint violations of the exception or of one of its previous exceptions (any exception with a `getViolations()` method, such as Symfony's `ValidationFailedException`), with their property path and code. A generic "Invalid payload" error then shows which constraint failed. Each violation shows its untranslated message (its template: a translation key such as `user.email_taken`, or the English message of a Symfony constraint) before the message as the user saw it, in their language: `email: user.email_taken — 이 이메일 주소로 등록된 계정이 이미 있습니다 (code …)`;
 - **Log record**, for the records sent by the Monolog handler (see below).
 
 ## Redaction of sensitive values
@@ -110,7 +110,7 @@ The stack trace is not redacted: with `zend.exception_ignore_args = Off` (the `p
 
 ## Throttling
 
-An error repeated in a loop (a page called again and again, a command run every minute) would send the same email each time. With `throttle` (in seconds, `0` by default = off), the same error is sent at most once during that time. Two errors are the same when their whole chain of previous exceptions matches (class, message, file and line of each) and so do their constraint violations: GraphQL errors wrapping different exceptions, or two "Invalid payload" errors with different violations, are all sent:
+An error repeated in a loop (a page called again and again, a command run every minute) would send the same email each time. With `throttle` (in seconds, `0` by default = off), the same error is sent at most once during that time. Two errors are the same when their whole chain of previous exceptions matches (class, message, file and line of each) and so do their constraint violations: GraphQL errors wrapping different exceptions, or two "Invalid payload" errors with different violations, are all sent. A violation counts by its untranslated message, so the same violation met in several languages is the same error:
 
 ```yaml
 # config/packages/email_errors.yaml

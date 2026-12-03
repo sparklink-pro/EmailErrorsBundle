@@ -169,6 +169,60 @@ final class ExceptionMailerTest extends TestCase
         $this->assertSame(['content: Inquiry-quota has been reached today. (code 9671f975-2611-4d44-900c-fb7fa2f86480)'], $violations->getData());
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function translatedViolations(): iterable
+    {
+        yield 'translated message' => ['Il existe déjà un compte avec cette adresse e-mail', 'email: user.email_taken — Il existe déjà un compte avec cette adresse e-mail (code bd18cde2-f9c3-463c-abf5-d087c2bc2bea)'];
+        yield 'message not translated' => ['user.email_taken', 'email: user.email_taken (code bd18cde2-f9c3-463c-abf5-d087c2bc2bea)'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('translatedViolations')]
+    public function testValidationErrorShowsTheUntranslatedMessage(string $message, string $expected): void
+    {
+        $exception = new class('Invalid payload', $message) extends \Exception {
+            public function __construct(string $text, private string $violationMessage)
+            {
+                parent::__construct($text);
+            }
+
+            public function getViolations(): array
+            {
+                return [new class($this->violationMessage) {
+                    public function __construct(private string $message)
+                    {
+                    }
+
+                    public function getPropertyPath(): string
+                    {
+                        return 'email';
+                    }
+
+                    public function getMessageTemplate(): string
+                    {
+                        return 'user.email_taken';
+                    }
+
+                    public function getMessage(): string
+                    {
+                        return $this->message;
+                    }
+
+                    public function getCode(): string
+                    {
+                        return 'bd18cde2-f9c3-463c-abf5-d087c2bc2bea';
+                    }
+                }];
+            }
+        };
+
+        $violations = $this->findPanel($this->createMailer()->panels(new Request(), $exception), 'Validation errors');
+
+        $this->assertNotNull($violations);
+        $this->assertSame([$expected], $violations->getData());
+    }
+
     public function testNoValidationErrorsPanelWithoutViolations(): void
     {
         $panels = $this->createMailer()->panels(new Request(), new \Exception('Some error'));

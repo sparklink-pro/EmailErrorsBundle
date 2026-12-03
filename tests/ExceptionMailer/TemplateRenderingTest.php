@@ -73,6 +73,39 @@ final class TemplateRenderingTest extends TestCase
         $this->assertStringContainsString('Inquiry-quota has been reached today.', $html);
     }
 
+    public function testNonAsciiCharactersAndSlashesAreNotEscaped(): void
+    {
+        $exception = new class('Invalid payload') extends \Exception {
+            public function getViolations(): array
+            {
+                return [new class {
+                    public function getPropertyPath(): string
+                    {
+                        return 'email';
+                    }
+
+                    public function getMessageTemplate(): string
+                    {
+                        return 'user.email_taken';
+                    }
+
+                    public function getMessage(): string
+                    {
+                        return '이 이메일 주소로 등록된 계정이 이미 있습니다';
+                    }
+                }];
+            }
+        };
+
+        $html = $this->send($exception, new Request(content: '{"company": "Société générale", "referer": "https://www.example.com/fr/"}'));
+
+        $this->assertStringContainsString('email: user.email_taken — 이 이메일 주소로 등록된 계정이 이미 있습니다', $html);
+        $this->assertStringContainsString('Société générale', $html);
+        $this->assertStringContainsString('https://www.example.com/fr/', $html);
+        $this->assertStringNotContainsString('\u', $html);
+        $this->assertStringNotContainsString('\/', $html);
+    }
+
     public function testEmailWithAdditionalPanelIsRedacted(): void
     {
         $panel = new DataPanel('Log record', [

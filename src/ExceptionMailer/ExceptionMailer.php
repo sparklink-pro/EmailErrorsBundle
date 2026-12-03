@@ -150,6 +150,8 @@ class ExceptionMailer
      * The whole chain of previous exceptions is part of the key (class, message, file and line of each), as well as the
      * constraint violations: GraphQL errors, for instance, are all GraphQL\Error\Error instances built at the same place,
      * whatever the exception they wrap, and a generic "Invalid payload" error only differs from another by its violations.
+     * A violation counts by its untranslated message (its template), so the same error met in several languages is the
+     * same error.
      */
     protected function getThrottleItem(\Throwable $exception): ?CacheItemInterface
     {
@@ -161,7 +163,9 @@ class ExceptionMailer
         for ($error = $exception; null !== $error; $error = $error->getPrevious()) {
             $parts[] = $error::class.'|'.$error->getMessage().'|'.$error->getFile().'|'.$error->getLine();
         }
-        array_push($parts, ...$this->getViolationsData($exception));
+        foreach ($this->extractViolations($exception) as $violation) {
+            $parts[] = $violation['path'].'|'.($violation['template'] ?? $violation['message']).'|'.$violation['code'];
+        }
 
         return $this->cache->getItem('email_errors_'.sha1(implode("\n", $parts)));
     }
@@ -264,7 +268,35 @@ class ExceptionMailer
         return $panels;
     }
 
+    /**
+     * One line per constraint violation: its property path, its untranslated message (its template) when it differs
+     * from the message, then the message as the user saw it, translated in their language, and its code. The template
+     * is the same whatever the language of the request: a translation key (e.g. "user.email_taken") or the English
+     * message of a Symfony constraint.
+     *
+     * @return string[]
+     */
     protected function getViolationsData(?\Throwable $exception): array
+    {
+        return array_map(
+            fn (array $violation) => sprintf(
+                '%s%s%s%s',
+                '' !== $violation['path'] ? $violation['path'].': ' : '',
+                null !== $violation['template'] ? $violation['template'].' — ' : '',
+                $violation['message'],
+                null !== $violation['code'] ? sprintf(' (code %s)', $violation['code']) : ''
+            ),
+            $this->extractViolations($exception)
+        );
+    }
+
+    /**
+     * The constraint violations of the exception and of its previous exceptions (any exception with a getViolations()
+     * method). The template is null when the violation has none, or when it is the message itself (not translated).
+     *
+     * @return array<array{path: string, template: ?string, message: string, code: ?string}>
+     */
+    protected function extractViolations(?\Throwable $exception): array
     {
         $data = [];
 
@@ -289,15 +321,16 @@ class ExceptionMailer
                 }
 
                 try {
-                    $path = method_exists($violation, 'getPropertyPath') ? (string) $violation->getPropertyPath() : '';
+                    $message = (string) $violation->getMessage();
+                    $template = method_exists($violation, 'getMessageTemplate') ? (string) $violation->getMessageTemplate() : '';
                     $code = method_exists($violation, 'getCode') ? $violation->getCode() : null;
 
-                    $data[] = sprintf(
-                        '%s%s%s',
-                        '' !== $path ? $path.': ' : '',
-                        $violation->getMessage(),
-                        null !== $code ? sprintf(' (code %s)', $code) : ''
-                    );
+                    $data[] = [
+                        'path' => method_exists($violation, 'getPropertyPath') ? (string) $violation->getPropertyPath() : '',
+                        'template' => '' !== $template && $template !== $message ? $template : null,
+                        'message' => $message,
+                        'code' => null !== $code ? (string) $code : null,
+                    ];
                 } catch (\Throwable) {
                     continue;
                 }
